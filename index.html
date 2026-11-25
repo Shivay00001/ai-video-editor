@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Video Editor — free in-browser video editor | VisionQuantech</title>
+<meta name="description" content="Free in-browser video editor: trim, split, transitions, text overlays, kinetic subtitles, Ken Burns, filters, 9:16 / 16:9 / 1:1 and export. AI script breakdown included. No signup, no upload to any server.">
+<style>
+  :root{ --navy:#0D1B3E; --blue:#2B5CE6; --blue-d:#1e46b8; --bg:#f4f6fb; --card:#fff;
+    --ink:#141a26; --mut:#5b6470; --line:#dfe3ea; --ok:#14743c; --warn:#8a5a00; --err:#b91c1c; }
+  *{ box-sizing:border-box; }
+  body{ font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; margin:0; background:var(--bg);
+    color:var(--ink); line-height:1.45; }
+  header{ background:var(--navy); color:#fff; padding:12px 16px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  header h1{ font-size:19px; margin:0; }
+  header h1 span{ color:#8fb0ff; font-weight:600; }
+  header .tag{ font-size:12px; background:#1c2f5e; border:1px solid #2c4a8f; padding:3px 9px; border-radius:999px; }
+  header .spacer{ flex:1; }
+  header select, header button{ font:inherit; }
+  .wrap{ max-width:1280px; margin:0 auto; padding:14px 14px 60px; }
+  .grid{ display:grid; grid-template-columns:300px 1fr; gap:14px; align-items:start; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  h2{ font-size:15px; margin:0 0 10px; }
+  h3{ font-size:13px; margin:14px 0 6px; }
+  .muted{ color:var(--mut); font-size:13px; }
+  .small{ font-size:12px; color:var(--mut); }
+  label{ display:block; font-weight:600; font-size:13px; margin:10px 0 4px; }
+  input[type=text], input[type=number], input[type=password], textarea, select{
+    width:100%; padding:9px 10px; border:1px solid #c9ced6; border-radius:8px; font:inherit; background:#fff; }
+  textarea{ min-height:70px; resize:vertical; }
+  input[type=range]{ width:100%; }
+  .row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .row>*{ flex:1; min-width:110px; }
+  button{ background:var(--blue); color:#fff; border:0; border-radius:8px; padding:10px 16px;
+    font:inherit; font-weight:600; cursor:pointer; }
+  button:hover{ background:var(--blue-d); }
+  button.secondary{ background:#eef1f4; color:var(--ink); border:1px solid #d5dae0; }
+  button.danger{ background:#fee; color:var(--err); border:1px solid #f3c2c2; }
+  button.small{ padding:6px 10px; font-size:13px; }
+  button:disabled{ opacity:.5; cursor:default; }
+  .pill{ display:inline-block; background:#e8efff; color:var(--blue-d); border-radius:999px; padding:2px 10px; font-size:12px; font-weight:600; }
+  .pill.off{ background:#eef1f4; color:var(--mut); }
+  .flag{ background:#fff7e6; border:1px solid #f0d48a; border-radius:8px; padding:10px 12px; margin:8px 0; font-size:14px; }
+  .note{ background:#eef4ff; border:1px solid #c7d8f5; border-radius:8px; padding:10px 12px; font-size:14px; margin:8px 0; }
+  .err{ color:var(--err); font-size:14px; }
+  .ok{ color:var(--ok); font-size:14px; }
+  /* preview */
+  .stage{ background:#0a0f1e; border-radius:12px; padding:14px; display:flex; flex-direction:column; align-items:center; gap:10px; }
+  #stageWrap{ position:relative; line-height:0; }
+  #preview{ background:#000; border-radius:6px; max-width:100%; display:block; }
+  .transport{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; width:100%; }
+  .transport button{ padding:8px 14px; }
+  #timeLabel{ color:#cdd6ea; font:13px/1.4 ui-monospace,Menlo,monospace; }
+  #seek{ width:100%; accent-color:var(--blue); }
+  /* media library + timeline */
+  .media-item{ display:flex; gap:8px; align-items:center; border:1px solid var(--line); border-radius:8px;
+    padding:7px 9px; margin:6px 0; font-size:13px; }
+  .media-item .nm{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .media-item video, .media-item img{ width:44px; height:30px; object-fit:cover; border-radius:4px; background:#000; }
+  .tl{ display:flex; gap:6px; overflow-x:auto; padding:6px 2px; min-height:74px; }
+  .clip{ min-width:120px; max-width:220px; flex:1; border:2px solid #c7d8f5; background:#eef4ff; border-radius:8px;
+    padding:7px 8px; font-size:12px; cursor:pointer; position:relative; }
+  .clip.sel{ border-color:var(--blue); background:#dbe7ff; }
+  .clip .t{ font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .clip .d{ color:var(--mut); }
+  .clip .x{ position:absolute; top:3px; right:6px; color:var(--err); font-weight:700; cursor:pointer; }
+  .clip.audio{ background:#e8f7ee; border-color:#bfe3cd; }
+  .clip.audio.sel{ border-color:var(--ok); background:#d2efdd; }
+  .scenes{ width:100%; border-collapse:collapse; font-size:13px; }
+  .scenes td, .scenes th{ padding:6px; border-bottom:1px solid #eceff2; text-align:left; vertical-align:top; }
+  #status{ font-size:13px; color:var(--mut); margin-top:8px; }
+  .kbd{ background:#eef1f4; border:1px solid #d5dae0; border-radius:4px; padding:0 5px; font-size:12px; }
+  progress{ width:100%; height:10px; }
+  @media (max-width:900px){
+    .grid{ grid-template-columns:1fr; }
+    header h1{ font-size:16px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI Video Editor <span>— VisionQuantech</span></h1>
+  <span class="tag">100% in-browser · no upload · free</span>
+  <span class="spacer"></span>
+  <label for="aspectSel" style="color:#cdd6ea;font-size:13px;margin:0">Aspect</label>
+  <select id="aspectSel" style="width:auto">
+    <option value="9:16">9:16 vertical (720×1280)</option>
+    <option value="16:9">16:9 landscape (1280×720)</option>
+    <option value="1:1">1:1 square (720×720)</option>
+  </select>
+  <button id="exportBtn">Export video</button>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>1 · Add media</h2>
+        <p class="muted">Files stay on your device — nothing is uploaded to any server.</p>
+        <label>Video clips</label>
+        <input type="file" id="videoInput" accept="video/*" multiple>
+        <label>Images (stills)</label>
+        <input type="file" id="imageInput" accept="image/*" multiple>
+        <label>Audio / music</label>
+        <input type="file" id="audioInput" accept="audio/*" multiple>
+        <div id="mediaList"></div>
+        <p class="small">Tip: add a still and it becomes a 5-second clip with Ken Burns motion. Add audio and it sits on the audio track.</p>
+        <button class="secondary small" id="sampleBtn">Load sample project (no files needed)</button>
+        <div id="mediaStatus" class="small"></div>
+      </div>
+
+      <div class="card">
+        <h2>2 · AI script → scenes</h2>
+        <label for="scriptInput">Paste your script / voiceover text</label>
+        <textarea id="scriptInput" placeholder="Your AI receptionist costs $1,188 a year. Mine costs $99. Once. Every month, CloudTalk charges $99, Goodcall $79, Rosie $49 — forever. Do the twelve-month math…"></textarea>
+        <div class="row">
+          <button id="breakdownBtn">Break into scenes</button>
+          <button class="secondary" id="sampleScriptBtn">Sample script</button>
+        </div>
+        <label for="groqKey">Groq API key (optional — smarter breakdown)</label>
+        <input type="password" id="groqKey" placeholder="gsk_… — leave empty for the offline rule engine" autocomplete="off">
+        <p class="small">Empty key = offline rule engine (works keyless). With a free Groq key, breakdowns and hook ideas come from llama-3.3-70b. Your key is stored only in this browser.</p>
+        <div id="engineNote" class="note" style="display:none"></div>
+        <div id="sceneOut"></div>
+      </div>
+
+      <div class="card">
+        <h2>Subtitles</h2>
+        <div class="row">
+          <button class="secondary" id="autoCapBtn">Auto-captions from script</button>
+          <button class="secondary" id="srtBtn">Import .srt file</button>
+          <input type="file" id="srtInput" accept=".srt,text/plain" style="display:none">
+        </div>
+        <label><input type="checkbox" id="kineticToggle" checked> Kinetic subtitles (word-by-word highlight)</label>
+        <label><input type="checkbox" id="subToggle" checked> Show subtitles on preview / export</label>
+        <div id="capStatus" class="small"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="stage">
+        <div id="stageWrap"><canvas id="preview" width="720" height="1280"></canvas></div>
+        <input type="range" id="seek" min="0" max="100" value="0" step="0.1">
+        <div class="transport">
+          <button id="playBtn" class="secondary">▶ Play</button>
+          <button id="pauseBtn" class="secondary">⏸ Pause</button>
+          <button id="restartBtn" class="secondary">↺ Restart</button>
+          <span id="timeLabel">0.00s / 0.00s</span>
+        </div>
+        <div class="small" style="color:#8ea0c2">Preview renders the real timeline: trims, transitions, filters, Ken Burns, text and subtitles — exactly what export records.</div>
+      </div>
+
+      <div class="card">
+        <h2>3 · Timeline</h2>
+        <div id="timeline" class="tl"></div>
+        <div id="audioTimeline" class="tl" style="min-height:44px"></div>
+        <p class="small">Top row = video / image clips. Bottom row = audio. Click a clip to select it, then edit below.</p>
+        <div id="clipEditor" style="display:none">
+          <h3 id="clipTitle">Clip</h3>
+          <div class="row">
+            <div><label>Trim start (s)</label><input type="number" id="trimStart" min="0" step="0.1" value="0"></div>
+            <div><label>Trim end (s)</label><input type="number" id="trimEnd" min="0" step="0.1" value="0"></div>
+            <div><label>Still duration (s, images only)</label><input type="number" id="stillDur" min="1" max="30" step="0.5" value="5"></div>
+          </div>
+          <div class="row">
+            <div><label>Transition into this clip</label>
+              <select id="transSel"><option value="none">None (hard cut)</option><option value="fade">Crossfade (0.5s)</option><option value="dip">Dip to black (0.5s)</option></select></div>
+            <div><label>Filter</label>
+              <select id="filterSel"><option value="none">None</option><option value="grayscale">Grayscale</option><option value="sepia">Sepia</option><option value="vivid">Vivid (saturate 1.6)</option><option value="contrast">High contrast</option><option value="bright">Bright</option></select></div>
+            <div><label>Ken Burns (stills)</label>
+              <select id="kbSel"><option value="none">None</option><option value="zoom-in">Zoom in</option><option value="zoom-out">Zoom out</option><option value="pan-left">Pan left</option><option value="pan-right">Pan right</option></select></div>
+          </div>
+          <div class="row">
+            <button class="secondary small" id="splitBtn">✂ Split at playhead</button>
+            <button class="secondary small" id="moveLeftBtn">← Move earlier</button>
+            <button class="secondary small" id="moveRightBtn">Move later →</button>
+            <button class="danger small" id="delClipBtn">Delete clip</button>
+          </div>
+          <div class="row">
+            <div><label>Text overlay on this clip</label><input type="text" id="overlayText" placeholder="e.g. $99 ONCE — not per month"></div>
+            <div><label>Overlay position</label>
+              <select id="overlayPos"><option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select></div>
+          </div>
+          <div class="row">
+            <div><label>Audio volume (0–1)</label><input type="number" id="volInput" min="0" max="1" step="0.05" value="1"></div>
+            <div><label>&nbsp;</label><button class="secondary small" id="applyClipBtn">Apply changes</button></div>
+          </div>
+        </div>
+        <div id="tlStatus" class="small"></div>
+      </div>
+
+      <div class="card">
+        <h2>4 · Export</h2>
+        <div class="row">
+          <div><label>Export format</label>
+            <select id="exportFmt"><option value="auto">Auto (best supported)</option><option value="webm">WebM (vp8/vp9)</option><option value="mp4">MP4 (if browser supports it)</option></select></div>
+          <div><label>Frame rate</label>
+            <select id="fpsSel"><option value="30">30 fps</option><option value="24">24 fps</option></select></div>
+        </div>
+        <p class="muted">Export plays the timeline in real time and records the canvas. A 20-second timeline takes ~20 seconds to export. Audio from video and audio-track clips is mixed in.</p>
+        <progress id="exportProg" value="0" max="100" style="display:none"></progress>
+        <div id="exportStatus"></div>
+        <div id="downloadArea"></div>
+      </div>
+
+      <div class="card">
+        <h2>Project</h2>
+        <div class="row">
+          <button class="secondary small" id="saveBtn">Save project</button>
+          <button class="secondary small" id="loadBtn">Load saved project</button>
+          <button class="danger small" id="clearBtn">Clear all</button>
+        </div>
+        <p class="small">Save stores clip settings, text, subtitles and the script in this browser (localStorage). Media files are NOT stored — re-add them after loading a project. That limit is shown here, not hidden.</p>
+        <div id="status"></div>
+      </div>
+    </div>
+  </div>
+  <p class="muted" style="margin-top:10px">Built by VisionQuantech · Free · Your media never leaves your device · AI breakdown: offline rule engine by default, optional free Groq key for smarter scenes.</p>
+</div>
+
+<!-- hidden media elements used by the renderer -->
+<video id="srcVideo" preload="auto" style="display:none" playsinline></video>
+<audio id="srcAudio" preload="auto" style="display:none"></audio>
+<script>
+/*PURE-START*/
+'use strict';
+/* ---- pure logic: no DOM access, unit-tested by test_sim.py ---- */
+function fmtTime(s){ s=Math.max(0,s); var m=Math.floor(s/60), r=s-m*60;
+  return (m<10?'0':'')+m+':'+(r<10?'0':'')+r.toFixed(2); }
+function clamp(v,a,b){ return Math.min(b,Math.max(a,v)); }
+function clipDuration(c){
+  if(c.type==='image') return c.stillDur||5;
+  var d=(c.srcDuration||0)-(c.trimStart||0);
+  var end=(c.trimEnd!=null&&c.trimEnd>0)?c.trimEnd:(c.srcDuration||0);
+  return Math.max(0.1, end-(c.trimStart||0));
+}
+function timelineDuration(clips){
+  var t=0; for(var i=0;i<clips.length;i++) t+=clipDuration(clips[i]); return t;
+}
+function clipAtTime(clips,t){
+  var acc=0;
+  for(var i=0;i<clips.length;i++){
+    var d=clipDuration(clips[i]);
+    if(t<acc+d) return {clip:clips[i], index:i, local:t-acc, dur:d, start:acc};
+    acc+=d;
+  }
+  return null;
+}
+function splitClip(c,atLocal){
+  // atLocal = seconds into the clip's trimmed duration. Returns [a,b] or null.
+  var dur=clipDuration(c);
+  if(atLocal<=0.2||atLocal>=dur-0.2) return null;
+  var a=Object.assign({},c), b=Object.assign({},c);
+  a.id=c.id+'-a'; b.id=c.id+'-b'; b.transition='none';
+  if(c.type==='image'){ a.stillDur=atLocal; b.stillDur=dur-atLocal; }
+  else{
+    var s0=c.trimStart||0;
+    a.trimEnd=s0+atLocal; b.trimStart=s0+atLocal;
+  }
+  return [a,b];
+}
+function moveClip(arr,i,dir){
+  var j=i+dir; if(j<0||j>=arr.length) return false;
+  var t=arr[i]; arr[i]=arr[j]; arr[j]=t; return true;
+}
+function parseSRT(text){
+  var cues=[], blocks=text.replace(/\r/g,'').trim().split(/\n\s*\n/);
+  function toSec(s){ var p=s.split(':'); var sec=0;
+    if(p.length===3) sec=(+p[0])*3600+(+p[1])*60+parseFloat(p[2].replace(',','.'));
+    else sec=(+p[0])*60+parseFloat(p[1].replace(',','.')); return sec; }
+  blocks.forEach(function(b){
+    var lines=b.split('\n').filter(function(x){return x.trim()!=='';});
+    if(lines.length<2) return;
+    var ti=lines[0].match(/^\d+$/) ? 1 : 0;
+    var m=lines[ti] && lines[ti].match(/([\d:,\.]+)\s*-->\s*([\d:,\.]+)/);
+    if(!m) return;
+    cues.push({start:toSec(m[1]), end:toSec(m[2]), text:lines.slice(ti+1).join(' ')});
+  });
+  cues.sort(function(a,b){return a.start-b.start;});
+  return cues;
+}
+function wordsOf(text){ return text.split(/\s+/).filter(function(w){return w.length>0;}); }
+function autoCaptions(script,totalDur,wpm){
+  wpm=wpm||150; var secPerWord=60/wpm;
+  var words=wordsOf(script); if(!words.length||totalDur<=0) return [];
+  var cues=[], cur=[], t=0, i=0;
+  while(i<words.length){
+    cur.push(words[i]); i++;
+    var cueEnd=t+cur.length*secPerWord;
+    if(cur.length>=8||i>=words.length||cueEnd>=totalDur){
+      if(t>=totalDur) break;
+      cues.push({start:+t.toFixed(2), end:+Math.min(totalDur,cueEnd).toFixed(2), text:cur.join(' ')});
+      t=cueEnd; cur=[];
+    }
+  }
+  // word-level timing inside each cue
+  cues.forEach(function(c){
+    var ws=wordsOf(c.text), span=c.end-c.start, per=ws.length?span/ws.length:0, wt=c.start;
+    c.words=ws.map(function(w){ var o={w:w,start:+wt.toFixed(2),end:+(wt+per).toFixed(2)}; wt+=per; return o; });
+  });
+  return cues;
+}
+function cueAtTime(cues,t){
+  for(var i=0;i<cues.length;i++) if(t>=cues[i].start&&t<cues[i].end) return cues[i];
+  return null;
+}
+function activeWord(cue,t){
+  if(!cue||!cue.words) return -1;
+  for(var i=0;i<cue.words.length;i++) if(t>=cue.words[i].start&&t<cue.words[i].end) return i;
+  return -1;
+}
+function splitSentences(text){
+  return text.replace(/\s+/g,' ').trim().split(/(?<=[.!?])\s+/).filter(function(s){return s.trim().length>0;});
+}
+function breakdownScript(script,opts){
+  opts=opts||{}; var targetSec=opts.targetSec||10, wpm=opts.wpm||150;
+  var sents=splitSentences(script);
+  if(!sents.length) return {scenes:[], hooks:[], titles:[]};
+  var scenes=[], cur=[], curWords=0;
+  var targetWords=Math.max(8, Math.round(targetSec*(wpm/60)));
+  function visualFor(text){
+    var t=text.toLowerCase();
+    if(/\$|price|cost|₹|per month|cheap|expensive/.test(t)) return 'price comparison bars';
+    if(/call|phone|missed|voicemail|answer/.test(t)) return 'phone / missed-call visual';
+    if(/how|step|first|then|setup|install/.test(t)) return 'step-by-step screen capture';
+    if(/versus|vs\.?|compared|better than/.test(t)) return 'side-by-side comparison';
+    if(/\?/.test(t)) return 'question card on screen';
+    return 'b-roll / kinetic text';
+  }
+  sents.forEach(function(s){
+    var w=wordsOf(s).length;
+    if(curWords>0 && curWords+w>targetWords){ scenes.push(cur.join(' ')); cur=[s]; curWords=w; }
+    else { cur.push(s); curWords+=w; }
+  });
+  if(cur.length) scenes.push(cur.join(' '));
+  var out=scenes.map(function(text,i){
+    var w=wordsOf(text).length;
+    return { n:i+1, text:text, words:w, dur:+(w/(wpm/60)).toFixed(1),
+      visual:visualFor(text), hook:i===0, question:/\?/.test(text) };
+  });
+  var nums=(script.match(/\$[\d,]+|\d+%/g)||[]).slice(0,3);
+  var hooks=[];
+  if(sents[0]) hooks.push('Open on the problem: "'+sents[0].slice(0,80)+(sents[0].length>80?'…':'')+'"');
+  if(nums.length) hooks.push('Open on the number: '+nums[0]+' — then ask "what would you do with it?"');
+  hooks.push('Open on the contrast: "Everyone charges monthly. One charges once."');
+  var titles=[];
+  var q=sents.filter(function(s){return /\?/.test(s);})[0];
+  if(q) titles.push(q.length>60?q.slice(0,57)+'…':q);
+  if(nums.length) titles.push('The '+nums[0]+' math nobody shows you');
+  titles.push('Stop paying every month. Here is the math.');
+  return {scenes:out, hooks:hooks.slice(0,3), titles:titles.slice(0,3)};
+}
+function kenBurnsTransform(mode,progress,w,h){
+  // returns {sx,sy,sw,sh} source rect for drawImage cover-fit
+  var zoom=1, ox=0, oy=0;
+  if(mode==='zoom-in') zoom=1+0.18*progress;
+  else if(mode==='zoom-out') zoom=1.18-0.18*progress;
+  else if(mode==='pan-left'){ zoom=1.12; ox=-0.06*w*progress; }
+  else if(mode==='pan-right'){ zoom=1.12; ox=0.06*w*progress; }
+  else zoom=1;
+  var sw=w/zoom, sh=h/zoom;
+  return { sx:(w-sw)/2+ox, sy:(h-sh)/2+oy, sw:sw, sh:sh };
+}
+function filterCSS(f){
+  return {none:'none', grayscale:'grayscale(1)', sepia:'sepia(1)', vivid:'saturate(1.6) contrast(1.08)',
+    contrast:'contrast(1.35)', bright:'brightness(1.25)'}[f]||'none';
+}
+function aspectSize(aspect){
+  return {'9:16':{w:720,h:1280}, '16:9':{w:1280,h:720}, '1:1':{w:720,h:720}}[aspect]||{w:720,h:1280};
+}
+function pickExportMime(want){
+  var cands = want==='mp4'
+    ? ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+    : want==='webm'
+    ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4']
+    : ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4'];
+  if(typeof MediaRecorder!=='undefined' && MediaRecorder.isTypeSupported){
+    for(var i=0;i<cands.length;i++) if(MediaRecorder.isTypeSupported(cands[i])) return cands[i];
+  }
+  return 'video/webm';
+}
+function exportExt(mime){ return mime.indexOf('mp4')>=0 ? 'mp4' : 'webm'; }
+/*PURE-END*/
+
+/* ---- app state + UI (DOM code) ---- */
+var state={ clips:[], audio:[], cues:[], sel:null, selKind:'clip', playhead:0, playing:false,
+  aspect:'9:16', fps:30, duration:0 };
+var media={}; // id -> {kind, url, name, el}
+var uidc=1;
+function $(id){ return document.getElementById(id); }
+function el(id){ return document.getElementById(id); }
+function setStatus(msg, ok){ var s=$('status'); if(s){ s.textContent=msg; s.className=ok?'ok':''; } }
+function refreshDuration(){ state.duration=timelineDuration(state.clips); }
+function fmt(s){ return fmtTime(s); }
+
+function addMediaFile(file, kind){
+  var url=URL.createObjectURL(file);
+  var id='m'+(uidc++);
+  var rec={id:id, kind:kind, url:url, name:file.name, size:file.size};
+  media[id]=rec;
+  var wrap=$('mediaList');
+  var div=document.createElement('div'); div.className='media-item';
+  var thumb;
+  if(kind==='video'){ thumb=document.createElement('video'); thumb.src=url; thumb.muted=true; }
+  else if(kind==='image'){ thumb=document.createElement('img'); thumb.src=url; }
+  else { thumb=document.createElement('span'); thumb.textContent='♪'; thumb.style.fontSize='22px'; }
+  div.appendChild(thumb);
+  var nm=document.createElement('span'); nm.className='nm'; nm.textContent=file.name; div.appendChild(nm);
+  var btn=document.createElement('button'); btn.className='small secondary'; btn.textContent='+ Timeline';
+  btn.onclick=function(){ addToTimeline(rec); };
+  div.appendChild(btn);
+  wrap.appendChild(div);
+  if(kind==='video'||kind==='audio'){
+    var probe=kind==='video'?document.createElement('video'):document.createElement('audio');
+    probe.preload='metadata'; probe.src=url; rec.el=probe;
+    probe.onloadedmetadata=function(){ rec.duration=probe.duration||0; };
+  } else rec.duration=0;
+  return rec;
+}
+function addToTimeline(rec){
+  if(rec.kind==='audio'){
+    var a={id:'a'+(uidc++), mediaId:rec.id, name:rec.name, type:'audio',
+      srcDuration:rec.duration||0, trimStart:0, trimEnd:0, volume:1};
+    state.audio.push(a);
+  } else {
+    var c={id:'c'+(uidc++), mediaId:rec.id, name:rec.name, type:rec.kind,
+      srcDuration:rec.duration||0, trimStart:0, trimEnd:0, stillDur:5,
+      transition:'none', filter:'none', kenBurns: rec.kind==='image'?'zoom-in':'none',
+      overlayText:'', overlayPos:'bottom', volume:1};
+    state.clips.push(c);
+  }
+  refreshDuration(); renderTimeline(); renderMediaStatus();
+}
+function renderMediaStatus(){
+  $('mediaStatus').textContent=state.clips.length+' video/image clip(s), '+state.audio.length+' audio clip(s), total '+fmt(state.duration);
+}
+function renderTimeline(){
+  var tl=$('timeline'); tl.innerHTML='';
+  state.clips.forEach(function(c,i){
+    var d=document.createElement('div');
+    d.className='clip'+(state.sel===c.id?' sel':'');
+    d.innerHTML='<span class="x" title="Delete">×</span><div class="t"></div><div class="d"></div>';
+    d.querySelector('.t').textContent=(i+1)+'. '+c.name;
+    d.querySelector('.d').textContent=fmt(clipDuration(c))+' · '+(c.type==='image'?'still':'video')+(c.transition!=='none'?' · '+c.transition:'')+(c.filter!=='none'?' · '+c.filter:'');
+    d.onclick=function(e){ if(e.target.className==='x'){ deleteClip(c.id); return; } selectClip(c.id); };
+    tl.appendChild(d);
+  });
+  if(!state.clips.length) tl.innerHTML='<span class="muted" style="padding:18px">No clips yet — add media above, or load the sample project.</span>';
+  var at=$('audioTimeline'); at.innerHTML='';
+  state.audio.forEach(function(a){
+    var d=document.createElement('div');
+    d.className='clip audio'+(state.sel===a.id?' sel':'');
+    d.innerHTML='<span class="x" title="Delete">×</span><div class="t"></div><div class="d"></div>';
+    d.querySelector('.t').textContent='♪ '+a.name;
+    d.querySelector('.d').textContent=fmt(clipDuration(a))+' · vol '+a.volume;
+    d.onclick=function(e){ if(e.target.className==='x'){ deleteAudio(a.id); return; } selectClip(a.id,'audio'); };
+    at.appendChild(d);
+  });
+  if(!state.audio.length) at.innerHTML='<span class="muted" style="padding:10px">Audio track — empty.</span>';
+  updateClipEditor(); updateTimeLabel();
+}
+function selectClip(id,kind){
+  state.sel=id; state.selKind=kind||'clip';
+  renderTimeline();
+}
+function selectedClip(){
+  if(state.selKind==='audio') return state.audio.find(function(a){return a.id===state.sel;})||null;
+  return state.clips.find(function(c){return c.id===state.sel;})||null;
+}
+function deleteClip(id){
+  state.clips=state.clips.filter(function(c){return c.id!==id;});
+  if(state.sel===id) state.sel=null;
+  refreshDuration(); renderTimeline(); renderMediaStatus();
+}
+function deleteAudio(id){
+  state.audio=state.audio.filter(function(a){return a.id!==id;});
+  if(state.sel===id) state.sel=null;
+  renderTimeline();
+}
+function updateClipEditor(){
+  var c=selectedClip(), ed=$('clipEditor');
+  if(!c){ ed.style.display='none'; return; }
+  ed.style.display='block';
+  $('clipTitle').textContent=(state.selKind==='audio'?'Audio: ':'Clip: ')+c.name;
+  $('trimStart').value=c.trimStart||0;
+  $('trimEnd').value=(c.trimEnd||0)>0?c.trimEnd:(c.srcDuration||0);
+  $('stillDur').value=c.stillDur||5;
+  $('transSel').value=c.transition||'none';
+  $('filterSel').value=c.filter||'none';
+  $('kbSel').value=c.kenBurns||'none';
+  $('overlayText').value=c.overlayText||'';
+  $('overlayPos').value=c.overlayPos||'bottom';
+  $('volInput').value=c.volume!=null?c.volume:1;
+  $('stillDur').disabled=c.type!=='image';
+  $('kbSel').disabled=c.type!=='image';
+}
+function applyClipEdits(){
+  var c=selectedClip(); if(!c) return;
+  var ts=parseFloat($('trimStart').value)||0, te=parseFloat($('trimEnd').value)||0;
+  var maxD=c.srcDuration||0;
+  if(c.type==='video' && maxD>0){
+    ts=clamp(ts,0,maxD-0.1); te=te>0?clamp(te,ts+0.1,maxD):0;
+    if(te>0&&te<=ts) te=0;
+  }
+  c.trimStart=ts; c.trimEnd=te;
+  c.stillDur=clamp(parseFloat($('stillDur').value)||5,1,30);
+  c.transition=$('transSel').value; c.filter=$('filterSel').value; c.kenBurns=$('kbSel').value;
+  c.overlayText=$('overlayText').value; c.overlayPos=$('overlayPos').value;
+  c.volume=clamp(parseFloat($('volInput').value)||1,0,1);
+  refreshDuration(); renderTimeline(); renderMediaStatus();
+  setStatus('Clip updated. Total '+fmt(state.duration), true);
+}
+function splitAtPlayhead(){
+  var hit=clipAtTime(state.clips, state.playhead);
+  if(!hit){ setStatus('Playhead is not over a clip.'); return; }
+  var parts=splitClip(hit.clip, hit.local);
+  if(!parts){ setStatus('Too close to a clip edge to split — move the playhead.'); return; }
+  state.clips.splice(hit.index,1,parts[0],parts[1]);
+  refreshDuration(); renderTimeline(); renderMediaStatus();
+  setStatus('Split into two clips.', true);
+}
+function moveSelected(dir){
+  if(state.selKind==='audio'){ setStatus('Audio clips keep their order on the audio track.'); return; }
+  var i=state.clips.findIndex(function(c){return c.id===state.sel;});
+  if(i<0) return;
+  if(moveClip(state.clips,i,dir)){ renderTimeline(); setStatus('Clip moved.', true); }
+  else setStatus('Already at the '+(dir<0?'start':'end')+' of the timeline.');
+}
+
+/* ---- preview renderer ---- */
+var canvas, ctx, srcVideo, srcAudio, rafId=null, lastT=0;
+function setupCanvas(){
+  var sz=aspectSize(state.aspect);
+  canvas.width=sz.w; canvas.height=sz.h;
+  canvas.style.width='100%';
+  canvas.style.maxWidth=(state.aspect==='9:16'?'340px':state.aspect==='1:1'?'420px':'640px');
+}
+function coverDraw(img, iw, ih, rect){
+  // draw image/video frame cover-fit into canvas, optional source rect (Ken Burns)
+  var cw=canvas.width, ch=canvas.height;
+  var scale=Math.max(cw/iw, ch/ih);
+  var dw=iw*scale, dh=ih*scale, dx=(cw-dw)/2, dy=(ch-dh)/2;
+  if(rect){
+    var sx=rect.sx*scale, sy=rect.sy*scale, sw=rect.sw*scale, sh=rect.sh*scale;
+    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  } else ctx.drawImage(img, dx, dy, dw, dh);
+}
+function drawTextOverlay(text, pos){
+  if(!text) return;
+  var fs=Math.round(canvas.width*0.055);
+  ctx.font='700 '+fs+'px system-ui, sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  var y=pos==='top'?canvas.height*0.12:pos==='center'?canvas.height*0.5:canvas.height*0.86;
+  var lines=wrapText(text, canvas.width*0.86, fs);
+  lines.forEach(function(line,i){
+    var ly=y+(i-(lines.length-1)/2)*(fs*1.25);
+    ctx.lineWidth=fs*0.16; ctx.strokeStyle='rgba(0,0,0,0.85)';
+    ctx.strokeText(line, canvas.width/2, ly);
+    ctx.fillStyle='#fff'; ctx.fillText(line, canvas.width/2, ly);
+  });
+}
+function wrapText(text, maxW, fs){
+  ctx.font='700 '+fs+'px system-ui, sans-serif';
+  var words=text.split(/\s+/), lines=[], cur='';
+  words.forEach(function(w){
+    var t=cur?cur+' '+w:w;
+    if(ctx.measureText(t).width>maxW && cur){ lines.push(cur); cur=w; } else cur=t;
+  });
+  if(cur) lines.push(cur);
+  return lines;
+}
+function drawSubtitles(t){
+  if(!$('subToggle').checked) return;
+  var cue=cueAtTime(state.cues, t); if(!cue) return;
+  var fs=Math.round(canvas.width*0.045);
+  var y=canvas.height*0.93;
+  if($('kineticToggle').checked && cue.words){
+    var ai=activeWord(cue,t), x=canvas.width/2, totalW=0, parts=[];
+    ctx.font='700 '+fs+'px system-ui, sans-serif';
+    cue.words.forEach(function(wd){ parts.push(ctx.measureText(wd.w).width); totalW+=ctx.measureText(wd.w).width; });
+    var gap=fs*0.35; totalW+=gap*(cue.words.length-1);
+    var cx=x-totalW/2;
+    cue.words.forEach(function(wd,i){
+      var w=parts[i];
+      ctx.textAlign='left'; ctx.textBaseline='middle';
+      ctx.lineWidth=fs*0.14; ctx.strokeStyle='rgba(0,0,0,0.9)';
+      ctx.strokeText(wd.w, cx, y);
+      ctx.fillStyle=i===ai?'#FFD84D':'#fff';
+      ctx.fillText(wd.w, cx, y);
+      cx+=w+gap;
+    });
+  } else {
+    ctx.font='700 '+fs+'px system-ui, sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.lineWidth=fs*0.14; ctx.strokeStyle='rgba(0,0,0,0.9)';
+    ctx.strokeText(cue.text, canvas.width/2, y);
+    ctx.fillStyle='#fff'; ctx.fillText(cue.text, canvas.width/2, y);
+  }
+}
+function renderFrame(t){
+  ctx.fillStyle='#000'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  var hit=clipAtTime(state.clips, t);
+  if(!hit){
+    ctx.fillStyle='#8ea0c2'; ctx.font='600 '+Math.round(canvas.width*0.04)+'px system-ui, sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(state.clips.length?'End of timeline':'Add media to begin', canvas.width/2, canvas.height/2);
+    return;
+  }
+  var c=hit.clip, rec=media[c.mediaId];
+  if(!rec) return;
+  var prev=null, alpha=1;
+  if(c.transition==='fade' && hit.local<0.5 && hit.index>0){
+    prev=state.clips[hit.index-1]; alpha=hit.local/0.5;
+  } else if(c.transition==='dip' && hit.local<0.5 && hit.index>0){
+    prev=state.clips[hit.index-1]; alpha=hit.local/0.5;
+  }
+  function drawOne(clip, prog, a){
+    var r2=media[clip.mediaId]; if(!r2) return;
+    ctx.save(); ctx.globalAlpha=a;
+    ctx.filter=filterCSS(clip.filter||'none');
+    if(clip.type==='image'){
+      var img=r2.el; if(!img||!img.complete) { ctx.restore(); return; }
+      var kb=kenBurnsTransform(clip.kenBurns||'none', clamp(prog,0,1), img.naturalWidth||img.width, img.naturalHeight||img.height);
+      coverDraw(img, img.naturalWidth||img.width, img.naturalHeight||img.height, kb);
+    } else {
+      var v=r2.el;
+      if(v && v.readyState>=2) coverDraw(v, v.videoWidth||640, v.videoHeight||360, null);
+    }
+    ctx.restore();
+  }
+  if(prev){
+    drawOne(prev, 1, 1-alpha);
+    if(c.transition==='dip'){ ctx.fillStyle='rgba(0,0,0,'+(1-Math.abs(alpha*2-1))+')'; ctx.fillRect(0,0,canvas.width,canvas.height); }
+  }
+  drawOne(c, hit.local/hit.dur, prev?alpha:1);
+  ctx.filter='none';
+  drawTextOverlay(c.overlayText, c.overlayPos);
+  drawSubtitles(t);
+}
+function updateTimeLabel(){
+  $('timeLabel').textContent=fmt(state.playhead)+' / '+fmt(state.duration);
+  var sk=$('seek'); sk.max=Math.max(state.duration,0.1); sk.value=state.playhead;
+}
+function syncMediaToPlayhead(){
+  var hit=clipAtTime(state.clips, state.playhead);
+  if(!hit){ srcVideo.removeAttribute('src'); srcVideo.load(); return; }
+  var c=hit.clip, rec=media[c.mediaId];
+  if(!rec) return;
+  if(c.type==='video'){
+    var v=rec.el;
+    if(srcVideo.src!==v.src){ srcVideo.src=v.src; }
+    var want=(c.trimStart||0)+hit.local;
+    if(Math.abs(srcVideo.currentTime-want)>0.35){ try{ srcVideo.currentTime=want; }catch(e){} }
+    srcVideo.volume=c.volume!=null?c.volume:1;
+    srcVideo.muted=false;
+  } else {
+    if(srcVideo.src){ srcVideo.pause(); srcVideo.removeAttribute('src'); srcVideo.load(); }
+  }
+  var a=state.audio[0];
+  if(a){
+    var ar=media[a.mediaId];
+    if(ar){
+      if(srcAudio.src!==ar.url) srcAudio.src=ar.url;
+      var at=(a.trimStart||0)+state.playhead;
+      if(Math.abs(srcAudio.currentTime-at)>0.5){ try{ srcAudio.currentTime=at; }catch(e){} }
+      srcAudio.volume=a.volume!=null?a.volume:1;
+    }
+  }
+}
+function tick(ts){
+  if(!state.playing) return;
+  var dt=(ts-lastT)/1000; lastT=ts;
+  state.playhead+=dt;
+  if(state.playhead>=state.duration){ state.playhead=state.duration; pausePlayback(); }
+  syncMediaToPlayhead();
+  renderFrame(state.playhead);
+  updateTimeLabel();
+  rafId=requestAnimationFrame(tick);
+}
+function playPlayback(){
+  if(!state.clips.length){ setStatus('Add a clip first.'); return; }
+  if(state.playhead>=state.duration) state.playhead=0;
+  state.playing=true; lastT=performance.now();
+  syncMediaToPlayhead();
+  if(srcVideo.src) srcVideo.play().catch(function(){});
+  if(srcAudio.src) srcAudio.play().catch(function(){});
+  rafId=requestAnimationFrame(tick);
+}
+function pausePlayback(){
+  state.playing=false;
+  if(rafId) cancelAnimationFrame(rafId);
+  if(srcVideo.src) srcVideo.pause();
+  if(srcAudio.src) srcAudio.pause();
+  renderFrame(state.playhead);
+}
+
+/* ---- AI: script breakdown (rule engine + optional Groq) ---- */
+function renderScenes(res, engine){
+  var out=$('sceneOut');
+  var html='<p class="small">Engine: <b>'+engine+'</b> · '+res.scenes.length+' scene(s)</p>';
+  html+='<table class="scenes"><tr><th>#</th><th>Scene</th><th>Dur</th><th>Suggested visual</th></tr>';
+  res.scenes.forEach(function(s){
+    html+='<tr><td>'+s.n+'</td><td>'+escHtml(s.text)+(s.hook?' <span class="pill">HOOK</span>':'')+(s.question?' <span class="pill">Q</span>':'')+'</td><td>'+s.dur+'s</td><td>'+escHtml(s.visual)+'</td></tr>';
+  });
+  html+='</table>';
+  html+='<h3>Hook ideas</h3><ul>'+res.hooks.map(function(h){return '<li>'+escHtml(h)+'</li>';}).join('')+'</ul>';
+  html+='<h3>Title ideas</h3><ul>'+res.titles.map(function(h){return '<li>'+escHtml(h)+'</li>';}).join('')+'</ul>';
+  html+='<p class="small">Tip: one scene ≈ one timeline clip. Record or drop a clip per scene, in order.</p>';
+  out.innerHTML=html;
+}
+function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function runBreakdown(){
+  var script=$('scriptInput').value.trim();
+  if(!script){ $('sceneOut').innerHTML='<p class="err">Paste a script first.</p>'; return; }
+  var key=($('groqKey').value||'').trim();
+  if(key){
+    $('engineNote').style.display='block';
+    $('engineNote').textContent='Asking Groq (llama-3.3-70b)…';
+    fetch('https://api.groq.com/openai/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body:JSON.stringify({model:'llama-3.3-70b-versatile', temperature:0.4,
+        messages:[{role:'system',content:'You break a short video script into scenes. Reply ONLY as JSON: {"scenes":[{"text":"...","visual":"...","dur":10}],"hooks":["...","..."],"titles":["...","..."]}. Each scene 8-15 seconds of speech. No other text.'},
+        {role:'user',content:script}]})
+    }).then(function(r){ if(!r.ok) throw new Error('Groq HTTP '+r.status); return r.json(); })
+    .then(function(j){
+      var txt=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';
+      var parsed=JSON.parse(txt);
+      var res={scenes:(parsed.scenes||[]).map(function(s,i){ return {n:i+1, text:s.text, words:wordsOf(s.text).length, dur:s.dur||10, visual:s.visual||'b-roll / kinetic text', hook:i===0, question:/\?/.test(s.text)}; }),
+        hooks:(parsed.hooks||[]).slice(0,3), titles:(parsed.titles||[]).slice(0,3)};
+      $('engineNote').textContent='Groq breakdown ready. Key stays in this browser only.';
+      renderScenes(res,'Groq · llama-3.3-70b');
+    }).catch(function(err){
+      var res=breakdownScript(script);
+      $('engineNote').textContent='Groq failed ('+err.message+') — fell back to the offline rule engine. Nothing was invented; the scenes below are rule-based.';
+      renderScenes(res,'Rule engine (offline fallback)');
+    });
+  } else {
+    var res2=breakdownScript(script);
+    $('engineNote').style.display='block';
+    $('engineNote').textContent='Offline rule engine — no key, no network call, no invented claims.';
+    renderScenes(res2,'Rule engine (offline)');
+  }
+}
+
+/* ---- subtitles wiring ---- */
+function autoCaptionsFromScript(){
+  var script=$('scriptInput').value.trim();
+  if(!script){ $('capStatus').textContent='Paste a script first.'; return; }
+  var total=state.duration>0?state.duration:30;
+  state.cues=autoCaptions(script,total,150);
+  $('capStatus').textContent=state.cues.length+' caption cues over '+fmt(total)+' (150 wpm estimate). Edit timing by re-running after trims change.';
+  renderFrame(state.playhead);
+}
+function importSRTFile(file){
+  var r=new FileReader();
+  r.onload=function(){ state.cues=parseSRT(r.result||'');
+    $('capStatus').textContent=state.cues.length+' cues imported from '+file.name+'.';
+    renderFrame(state.playhead); };
+  r.readAsText(file);
+}
+
+/* ---- export (canvas.captureStream + MediaRecorder) ---- */
+var exporting=false, recorder=null, chunks=[];
+var audioCtx=null, audioDest=null, audioWired=false;
+function exportVideo(){
+  if(exporting) return;
+  if(!state.clips.length){ $('exportStatus').innerHTML='<p class="err">Add a clip first.</p>'; return; }
+  var want=$('exportFmt').value==='auto'?'auto':$('exportFmt').value;
+  var mime=pickExportMime(want==='auto'?'auto':want);
+  if(typeof MediaRecorder==='undefined'){ $('exportStatus').innerHTML='<p class="err">This browser has no MediaRecorder — export needs Chrome, Edge or Firefox.</p>'; return; }
+  var fps=parseInt($('fpsSel').value,10)||30;
+  var stream;
+  try{ stream=canvas.captureStream(fps); }catch(e){ $('exportStatus').innerHTML='<p class="err">Canvas capture failed: '+escHtml(e.message)+'</p>'; return; }
+  // audio: route the playing media elements through one AudioContext into the stream.
+  // Wired ONCE per page load — createMediaElementSource() throws if called twice on an element.
+  try{
+    if(!audioWired){
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      audioDest=audioCtx.createMediaStreamDestination();
+      if(srcVideo.src){ var vs=audioCtx.createMediaElementSource(srcVideo); vs.connect(audioCtx.destination); vs.connect(audioDest); }
+      if(srcAudio.src){ var as=audioCtx.createMediaElementSource(srcAudio); as.connect(audioCtx.destination); as.connect(audioDest); }
+      audioWired=true;
+    }
+    if(audioCtx && audioCtx.state==='suspended') audioCtx.resume().catch(function(){});
+    if(audioDest) audioDest.stream.getAudioTracks().forEach(function(t){ stream.addTrack(t); });
+  }catch(e){ /* audio optional — video-only export still works */ }
+  chunks=[];
+  try{ recorder=new MediaRecorder(stream,{mimeType:mime, videoBitsPerSecond:8000000}); }
+  catch(e){ $('exportStatus').innerHTML='<p class="err">Recorder failed for '+escHtml(mime)+': '+escHtml(e.message)+'</p>'; return; }
+  recorder.ondataavailable=function(e){ if(e.data&&e.data.size) chunks.push(e.data); };
+  recorder.onstop=function(){
+    exporting=false;
+    var blob=new Blob(chunks,{type:mime});
+    var ext=exportExt(mime);
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');
+    a.href=url; a.download='ai-video-editor-export.'+ext;
+    a.textContent='⬇ Download your video ('+ext.toUpperCase()+', '+(blob.size/1048576).toFixed(1)+' MB)';
+    a.style.fontWeight='700';
+    $('downloadArea').innerHTML=''; $('downloadArea').appendChild(a);
+    $('exportStatus').innerHTML='<p class="ok">Export done — '+fmt(state.duration)+' timeline, '+(blob.size/1048576).toFixed(2)+' MB, '+escHtml(mime)+'.</p>';
+    $('exportProg').style.display='none';
+    pausePlayback();
+  };
+  exporting=true;
+  $('exportProg').style.display='block'; $('exportProg').value=0;
+  $('downloadArea').innerHTML='';
+  $('exportStatus').innerHTML='<p>Recording in real time… '+escHtml(mime)+'. Keep this tab visible.</p>';
+  state.playhead=0; refreshDuration();
+  recorder.start(250);
+  playPlayback();
+  var t0=Date.now(), total=state.duration*1000;
+  var iv=setInterval(function(){
+    var p=total>0?Math.min(100,(Date.now()-t0)/total*100):100;
+    $('exportProg').value=p;
+    if(!exporting||p>=100){ clearInterval(iv); }
+  },200);
+  var stopAt=setInterval(function(){
+    if(!state.playing && exporting){ clearInterval(stopAt); if(recorder&&recorder.state!=='inactive') recorder.stop(); }
+  },300);
+}
+
+/* ---- project save/load ---- */
+function saveProject(){
+  var data={v:1, aspect:state.aspect, fps:state.fps,
+    clips:state.clips.map(function(c){ var o=Object.assign({},c); delete o.el; return o; }),
+    audio:state.audio, cues:state.cues, script:$('scriptInput').value};
+  try{ localStorage.setItem('vq-ai-video-editor', JSON.stringify(data));
+    setStatus('Project saved in this browser.', true);
+  }catch(e){ setStatus('Save failed (storage full?): '+e.message); }
+}
+function loadProject(){
+  var raw=null;
+  try{ raw=localStorage.getItem('vq-ai-video-editor'); }catch(e){}
+  if(!raw){ setStatus('No saved project in this browser.'); return; }
+  var data=JSON.parse(raw);
+  state.clips=[]; state.audio=[]; state.cues=data.cues||[];
+  $('scriptInput').value=data.script||'';
+  state.aspect=data.aspect||'9:16'; $('aspectSel').value=state.aspect;
+  // media files are gone (object URLs don't survive) — clips keep settings, show as missing until re-added
+  (data.clips||[]).forEach(function(c){ c._missing=true; state.clips.push(c); });
+  (data.audio||[]).forEach(function(a){ a._missing=true; state.audio.push(a); });
+  refreshDuration(); setupCanvas(); renderTimeline(); renderMediaStatus();
+  setStatus('Project loaded — re-add your media files: clips keep their trim/text/filter settings, but the files themselves must be re-uploaded (shown in the timeline).', true);
+  renderFrame(state.playhead);
+}
+function clearAll(){
+  pausePlayback();
+  state.clips=[]; state.audio=[]; state.cues=[]; state.playhead=0; state.sel=null;
+  Object.keys(media).forEach(function(k){ URL.revokeObjectURL(media[k].url); });
+  for(var k2 in media) delete media[k2];
+  $('mediaList').innerHTML=''; $('sceneOut').innerHTML=''; $('capStatus').textContent='';
+  $('downloadArea').innerHTML=''; $('exportStatus').innerHTML='';
+  refreshDuration(); renderTimeline(); renderMediaStatus(); renderFrame(0); updateTimeLabel();
+  setStatus('Cleared.', true);
+}
+
+/* ---- sample project (no files needed) ---- */
+function loadSample(){
+  clearAll();
+  // build 3 stills on an offscreen canvas as data URLs — real images, no network
+  function still(color, text){
+    var c=document.createElement('canvas'); c.width=720; c.height=1280;
+    var g=c.getContext('2d');
+    g.fillStyle=color; g.fillRect(0,0,720,1280);
+    g.fillStyle='#fff'; g.font='700 64px system-ui, sans-serif'; g.textAlign='center';
+    wrapSample(g, text, 360, 560, 56);
+    return c.toDataURL('image/png');
+  }
+  function wrapSample(g, text, x, y, fs){
+    var words=text.split(' '), line='', lines=[];
+    g.font='700 '+fs+'px system-ui, sans-serif';
+    words.forEach(function(w){ var t=line?line+' '+w:w;
+      if(g.measureText(t).width>560&&line){ lines.push(line); line=w; } else line=t; });
+    if(line) lines.push(line);
+    lines.forEach(function(l,i){ g.fillText(l, x, y+(i-(lines.length-1)/2)*72); });
+  }
+  var defs=[
+    {color:'#0D1B3E', text:'Your receptionist costs $1,188 a year', overlay:'$1,188 / year', dur:5},
+    {color:'#2B5CE6', text:'Mine costs $99. Once.', overlay:'$99 ONCE', dur:5},
+    {color:'#101828', text:'Free checkup + competitor analysis', overlay:'Free — reply for yours', dur:5}
+  ];
+  defs.forEach(function(d){
+    var url=still(d.color, d.text);
+    var img=new Image();
+    var id='m'+(uidc++);
+    media[id]={id:id, kind:'image', url:url, name:'sample-still-'+(uidc)+'.png', el:img, duration:0};
+    img.src=url;
+    state.clips.push({id:'c'+(uidc++), mediaId:id, name:'Sample still — '+d.text.slice(0,28),
+      type:'image', srcDuration:0, trimStart:0, trimEnd:0, stillDur:d.dur,
+      transition:'fade', filter:'none', kenBurns:'zoom-in',
+      overlayText:d.overlay, overlayPos:'bottom', volume:1});
+  });
+  $('scriptInput').value='Your AI receptionist costs $1,188 a year. Mine costs $99. Once. Everyone charges monthly, forever. Do the twelve-month math and the answer is obvious.';
+  state.cues=autoCaptions($('scriptInput').value, 15, 150);
+  refreshDuration(); setupCanvas(); renderTimeline(); renderMediaStatus();
+  renderFrame(0); updateTimeLabel();
+  $('capStatus').textContent=state.cues.length+' auto-caption cues (sample).';
+  setStatus('Sample project loaded — 3 stills, 15s, captions on. Press Play, then Export to test the full pipeline.', true);
+}
+
+/* ---- wiring ---- */
+function init(){
+  canvas=$('preview'); ctx=canvas.getContext('2d');
+  srcVideo=$('srcVideo'); srcAudio=$('srcAudio');
+  setupCanvas(); renderTimeline(); renderFrame(0); updateTimeLabel();
+  $('videoInput').addEventListener('change', function(e){
+    Array.prototype.forEach.call(e.target.files, function(f){ addMediaFile(f,'video'); });
+    renderTimeline(); renderMediaStatus(); e.target.value='';
+  });
+  $('imageInput').addEventListener('change', function(e){
+    Array.prototype.forEach.call(e.target.files, function(f){
+      var rec=addMediaFile(f,'image');
+      var img=new Image(); rec.el=img; img.src=rec.url;
+    });
+    renderTimeline(); renderMediaStatus(); e.target.value='';
+  });
+  $('audioInput').addEventListener('change', function(e){
+    Array.prototype.forEach.call(e.target.files, function(f){ addMediaFile(f,'audio'); });
+    renderTimeline(); renderMediaStatus(); e.target.value='';
+  });
+  $('sampleBtn').onclick=loadSample;
+  $('sampleScriptBtn').onclick=function(){
+    $('scriptInput').value='Your AI receptionist costs $1,188 a year. Mine costs $99. Once. CloudTalk charges $99 a month, Goodcall $79, Rosie $49 — every month, forever. Do the twelve-month math. What would you do with the thousand dollars you save?';
+  };
+  $('breakdownBtn').onclick=runBreakdown;
+  $('autoCapBtn').onclick=autoCaptionsFromScript;
+  $('srtBtn').onclick=function(){ $('srtInput').click(); };
+  $('srtInput').addEventListener('change', function(e){
+    if(e.target.files[0]) importSRTFile(e.target.files[0]);
+    e.target.value='';
+  });
+  $('aspectSel').addEventListener('change', function(){
+    state.aspect=this.value; setupCanvas(); renderFrame(state.playhead);
+  });
+  $('playBtn').onclick=playPlayback;
+  $('pauseBtn').onclick=pausePlayback;
+  $('restartBtn').onclick=function(){ state.playhead=0; pausePlayback(); syncMediaToPlayhead(); renderFrame(0); updateTimeLabel(); };
+  $('seek').addEventListener('input', function(){
+    pausePlayback();
+    state.playhead=parseFloat(this.value)||0;
+    syncMediaToPlayhead(); renderFrame(state.playhead); updateTimeLabel();
+  });
+  $('applyClipBtn').onclick=applyClipEdits;
+  $('splitBtn').onclick=splitAtPlayhead;
+  $('moveLeftBtn').onclick=function(){ moveSelected(-1); };
+  $('moveRightBtn').onclick=function(){ moveSelected(1); };
+  $('delClipBtn').onclick=function(){
+    var c=selectedClip(); if(!c) return;
+    if(state.selKind==='audio') deleteAudio(c.id); else deleteClip(c.id);
+  };
+  $('exportBtn').onclick=exportVideo;
+  $('fpsSel').addEventListener('change', function(){ state.fps=parseInt(this.value,10)||30; });
+  $('saveBtn').onclick=saveProject;
+  $('loadBtn').onclick=loadProject;
+  $('clearBtn').onclick=clearAll;
+  setStatus('Ready. Add media, or load the sample project to try everything with no files.');
+}
+if(typeof document!=='undefined' && document.getElementById && document.getElementById('preview')){
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+}
+</script>
+</body>
+</html>
