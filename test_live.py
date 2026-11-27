@@ -24,7 +24,7 @@ check("live page 200", code == 200)
 check("live title is the editor, not hub fallback",
       "AI Video Editor" in body and "VisionQuantech — Free AI Apps" not in body)
 for marker in ["Timeline", "Export video", "Kinetic subtitles", "Break into scenes",
-               "Ken Burns", "canvas", "MediaRecorder"]:
+               "Ken Burns", "canvas", "MediaRecorder", "HTML Scene", "HyperFrames"]:
     check(f"live marker: {marker}", marker in body)
 # 2. byte-identical to local build
 local = open(LOCAL, "rb").read()
