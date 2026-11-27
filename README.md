@@ -16,6 +16,7 @@ your media never leaves your device. Built by VisionQuantech.
 - **Filters** — grayscale, sepia, vivid, contrast, bright
 - **Aspect ratios** — 9:16 vertical, 16:9 landscape, 1:1 square
 - **Preview player** — renders the real timeline (trims, transitions, filters, Ken Burns, text, subtitles) on a canvas
+- **HTML Scene (HyperFrames-style)** — write a scene in HTML + CSS, add it to the timeline, export renders it to video. Time-driven animations (fade, slide, zoom, pop, reveal) scrub and export frame-perfect. Rasterised client-side via SVG `foreignObject` — no server, no key, $0. Dangerous HTML is rejected (no scripts/iframes/external images); scenes survive Save/Load in full. Inspired by [HyperFrames](https://github.com/heygen-com/hyperframes) (Apache-2.0), whose server-side renderer this adapts to the browser.
 - **Export** — records the canvas with MediaRecorder (WebM, MP4 where the browser supports it), audio from video + audio-track clips mixed in; real file download
 - **AI script → scenes** — offline rule engine by default (works keyless): scenes with durations, suggested visuals, hook + title ideas. Optional free Groq key (llama-3.3-70b) for smarter breakdowns; falls back to the rule engine on any error, and says so
 - **Project save/load** (localStorage) — clip settings, text, subtitles and script. Media files are NOT stored; re-add them after loading (stated in the UI, not hidden)
@@ -27,11 +28,13 @@ files needed — so every feature (including export) can be tried immediately.
 
 ## Tests
 
-- `python3 test_sim.py` — node pure-logic suite (66 checks: trim/split/reorder math,
-  SRT parse, caption timing, scene breakdown, Ken Burns, aspect, export mime) +
-  node DOM-stub suite (32 checks: init, sample project, select/edit/split/move/delete,
-  aspect switch, rule-engine breakdown, auto-captions, save/clear/load, full export flow
-  with a stubbed MediaRecorder producing a download link). **98 sim checks, all passing.**
+- `python3 test_sim.py` — node pure-logic suite (117 checks: trim/split/reorder math,
+  SRT parse, caption timing, scene breakdown, Ken Burns, aspect, export mime,
+  HTML-scene validation/animation/SVG build/templates) +
+  node DOM-stub suite (47 checks: init, sample project, select/edit/split/move/delete,
+  aspect switch, rule-engine breakdown, auto-captions, HTML-scene add/preview/render/
+  save-load, save/clear/load, full export flow with an HTML scene in the timeline
+  with a stubbed MediaRecorder producing a download link). **164 sim checks, all passing.**
 - `python3 test_live.py` — curl checks on the deployed app: 200, real-app markers,
   hub fallback absent, byte-identical to the local build, hub card + sitemap entry.
 
