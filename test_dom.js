@@ -139,8 +139,42 @@ async function main() {
   eq(state.clips.length, 3, 'load restores 3 clips');
   ok(state.clips[0]._missing, 'loaded clips flagged missing media (honest)');
 
-  // export flow with stubbed MediaRecorder
+  // HTML scenes (HyperFrames-style)
+  $('sceneHtml').value = '<script>alert(1)</script>';
+  $('sceneCss').value = '';
+  addHtmlScene();
+  eq(state.clips.length, 3, 'scene validation rejects script (no clip added)');
+  ok($('sceneError').textContent.length > 0, 'scene error shown');
+  $('sceneTpl').value = '1';
+  els.sceneTpl._handlers.change.call(els.sceneTpl);
+  ok($('sceneHtml').value.indexOf('12-month math') >= 0, 'template 1 fills html');
+  const dBefore = state.duration; // note: earlier split/delete tests left the timeline at 10s, not 15s
+  addHtmlScene();
+  eq(state.clips.length, 4, 'scene adds 4th clip');
+  eq(state.clips[3].type, 'html', 'new clip is html type');
+  eq(state.duration, dBefore + 5, 'duration grows by scene length');
+  eq($('timeline').children.length, 4, 'timeline renders 4 clips');
+  previewHtmlScene();
+  ok($('status').textContent.indexOf('Scene preview') >= 0, 'preview status');
+  let draws = 0;
+  const _di = ctx.drawImage.bind(ctx);
+  ctx.drawImage = function () { draws++; return _di.apply(this, arguments); };
+  state.playhead = state.duration - 2.5; // inside the 5s scene at the timeline end
+  renderFrame(state.playhead);
+  ok(draws > 0, 'scene frame draws to canvas');
+  saveProject();
+  clearAll();
+  eq(state.clips.length, 0, 'clear empties clips incl scene');
+  loadProject();
+  eq(state.clips.length, 4, 'load restores 4 clips incl scene');
+  ok(!state.clips[3]._missing, 'html scene NOT flagged missing on load');
+  ok(state.clips[0]._missing, 'media clips still flagged missing');
+
+  // export flow with stubbed MediaRecorder (timeline now includes an HTML scene)
   loadSample();
+  addHtmlScene();
+  eq(state.clips.length, 4, 'export timeline has scene clip');
+  eq(state.duration, 20, 'export timeline 20s with scene');
   exportVideo();
   ok(exporting, 'exporting flag set');
   ok(recorder && recorder.state === 'recording', 'recorder recording');
